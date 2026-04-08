@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MNC-AYCT | HVAC Control Center</title>
+    <style>
+        :root {
+            --bg-color: #f0f4f8;
+            --header-bg: #1a2a6c;
+            --accent-blue: #00d2ff;
+            --card-bg: #ffffff;
+            --text-dark: #2c3e50;
+            --status-green: #27ae60;
+            --status-red: #e74c3c;
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-dark);
+            margin: 0;
+            padding: 20px;
+        }
+
+        /* Header & Project Name */
+        .header {
+            background: var(--header-bg);
+            color: white;
+            padding: 20px 30px;
+            border-radius: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            margin-bottom: 25px;
+        }
+
+        .project-title {
+            border-left: 4px solid var(--accent-blue);
+            padding-left: 15px;
+        }
+
+        /* Power Summary Cards */
+        .summary-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .summary-card {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+
+        .summary-card h4 { margin: 0; color: #7f8c8d; font-size: 0.85rem; text-transform: uppercase; }
+        .summary-card .value { font-size: 1.8rem; font-weight: bold; color: var(--header-bg); margin: 10px 0; }
+
+        /* Unit Grid */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 20px;
+        }
+
+        .unit-card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            border-bottom: 5px solid #bdc3c7;
+        }
+
+        .unit-header {
+            display: flex;
+            justify-content: space-between;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+            font-weight: bold;
+        }
+
+        .data-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+        }
+
+        .val { font-weight: bold; color: #16a085; }
+        .amp-val { color: #f39c12; }
+
+        .control-btns {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+        }
+
+        .btn-start { background: #d4edda; color: #155724; }
+        .btn-stop { background: #f8d7da; color: #721c24; }
+        button:hover { opacity: 0.8; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div class="project-title">
+            <h1 style="margin:0; font-size: 1.2rem; letter-spacing: 1px;">PROJECT: MNC-AYCT</h1>
+            <small style="opacity: 0.8;">VRF Centralized Control System</small>
+        </div>
+        <div id="clock">00:00:00</div>
+    </div>
+
+    <div class="summary-container">
+        <div class="summary-card">
+            <h4>Total Load (Current)</h4>
+            <div class="value" id="total-amp">0.0 A</div>
+        </div>
+        <div class="summary-card">
+            <h4>Daily Consumption</h4>
+            <div class="value" id="daily-kwh">0.00 kWh</div>
+        </div>
+        <div class="summary-card" style="border-top: 4px solid var(--accent-blue);">
+            <h4>Monthly Consumption (Est.)</h4>
+            <div class="value" id="monthly-kwh">0.00 kWh</div>
+        </div>
+    </div>
+
+    <div class="grid" id="unit-display">
+        </div>
+
+    <script>
+        const units = [
+            { id: 1, name: "IDU-01 (Cassette)", type: "VRF", hp: 2.5 },
+            { id: 2, name: "IDU-02 (Cassette)", type: "VRF", hp: 2.5 },
+            { id: 3, name: "IDU-03 (Cassette)", type: "VRF", hp: 2.5 },
+            { id: 4, name: "IDU-04 (Cassette)", type: "VRF", hp: 2.5 },
+            { id: 5, name: "IDU-05 (Cassette)", type: "VRF", hp: 2.5 },
+            { id: 6, name: "IDU-06 (Cassette)", type: "VRF", hp: 2.5 },
+            { id: 7, name: "IDU-07 (Cassette)", type: "VRF", hp: 2.5 },
+            { id: 8, name: "IDU-08 (Cassette)", type: "VRF", hp: 2.5 },
+            { id: 9, name: "Split-01 (Wall)", type: "Split", hp: 1.0 }
+        ];
+
+        // Simulation variables
+        let dailyCumulative = 45.2; // Starting mock data
+
+        function renderUnits() {
+            const container = document.getElementById('unit-display');
+            units.forEach(u => {
+                const card = document.createElement('div');
+                card.className = 'unit-card';
+                card.innerHTML = `
+                    <div class="unit-header">
+                        <span>${u.name}</span>
+                        <span id="status-${u.id}" style="color:var(--status-green)">● Active</span>
+                    </div>
+                    <div class="data-row">
+                        <span>Room Temperature</span>
+                        <span class="val"><span id="temp-${u.id}">24.0</span>°C</span>
+                    </div>
+                    <div class="data-row">
+                        <span>Current (A)</span>
+                        <span class="val amp-val"><span id="amp-${u.id}">2.4</span> A</span>
+                    </div>
+                    <div class="control-btns">
+                        <button class="btn-stop" onclick="updateStatus(${u.id}, false)">STOP</button>
+                        <button class="btn-start" onclick="updateStatus(${u.id}, true)">START</button>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function updateLiveMetrics() {
+            let currentTotalAmp = 0;
+            
+            units.forEach(u => {
+                const status = document.getElementById(`status-${u.id}`).innerText;
+                const ampEl = document.getElementById(`amp-${u.id}`);
+                const tempEl = document.getElementById(`temp-${u.id}`);
+
+                if (status.includes("Active")) {
+                    const mockAmp = (Math.random() * (2.8 - 1.8) + 1.8).toFixed(1);
+                    const mockTemp = (Math.random() * (25 - 23) + 23).toFixed(1);
+                    ampEl.innerText = mockAmp;
+                    tempEl.innerText = mockTemp;
+                    currentTotalAmp += parseFloat(mockAmp);
+                } else {
+                    ampEl.innerText = "0.0";
+                }
+            });
+
+            // ODU Base Load
+            const totalSystemAmp = currentTotalAmp + 6.0; 
+            document.getElementById('total-amp').innerText = totalSystemAmp.toFixed(1) + " A";
+
+            // Power Calculation (Assuming 230V, Power Factor 0.85)
+            // kW = (V * I * PF) / 1000
+            const currentKW = (230 * totalSystemAmp * 0.85) / 1000;
+            
+            // Add to daily total (simulating 1 second of operation)
+            dailyCumulative += (currentKW / 3600); 
+
+            document.getElementById('daily-kwh').innerText = dailyCumulative.toFixed(2) + " kWh";
+            document.getElementById('monthly-kwh').innerText = (dailyCumulative * 30).toFixed(2) + " kWh";
+        }
+
+        function updateStatus(id, isActive) {
+            const el = document.getElementById(`status-${id}`);
+            el.innerText = isActive ? "● Active" : "● Stopped";
+            el.style.color = isActive ? "var(--status-green)" : "var(--status-red)";
+        }
+
+        // Run Clock
+        setInterval(() => {
+            document.getElementById('clock').innerText = new Date().toLocaleTimeString();
+        }, 1000);
+
+        // Run Metrics Simulation
+        setInterval(updateLiveMetrics, 2000);
+
+        window.onload = renderUnits;
+    </script>
+</body>
+</html>
